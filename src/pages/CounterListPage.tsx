@@ -37,9 +37,9 @@ export function CounterListPage() {
                 <li key={c.id} className="relative">
                   <Link
                     to={`/counter/${c.id}`}
-                    className="block rounded-3xl border border-line bg-card p-4 pl-5 active:bg-surface"
-                    style={{ borderLeft: `6px solid ${c.color}` }}
+                    className="relative block overflow-hidden rounded-3xl border border-line bg-card p-4 pl-6 active:bg-surface"
                   >
+                    <span className="absolute inset-y-0 left-0 w-2" style={{ background: c.color }} aria-hidden />
                     <div className="flex items-start justify-between gap-3 pr-10">
                       <div className="min-w-0">
                         <p className="truncate text-[17px] font-bold">{c.name}</p>

@@ -86,10 +86,10 @@ export function CounterDetailPage() {
           )}
         </div>
 
-        <div className="flex flex-1 flex-col items-center justify-center py-4">
+        <div className="flex flex-1 flex-col items-center justify-center py-2">
           <div
             key={celebrate}
-            className={`flex w-full flex-col items-center rounded-[2rem] py-6 ${celebrate ? 'anim-glow' : ''}`}
+            className={`flex w-full flex-col items-center rounded-[2rem] py-3 ${celebrate ? 'anim-glow' : ''}`}
           >
             <p
               key={anim.key}
@@ -118,7 +118,7 @@ export function CounterDetailPage() {
           )}
         </div>
 
-        <div className="pb-safe space-y-3 pb-4">
+        <div className="space-y-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
           <div className="grid grid-cols-[1fr_auto] gap-3">
             <button
               type="button"
@@ -140,7 +140,7 @@ export function CounterDetailPage() {
           <button
             type="button"
             onClick={onPlus}
-            className="flex h-[30vh] max-h-60 min-h-36 w-full items-center justify-center rounded-[2rem] font-num text-6xl font-extrabold text-white active:brightness-90"
+            className="flex h-[26dvh] max-h-56 min-h-32 w-full items-center justify-center rounded-[2rem] font-num text-6xl font-extrabold text-white active:brightness-90"
             style={{ background: counter.color }}
             aria-label="1단 더하기"
           >

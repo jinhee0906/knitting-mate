@@ -1,0 +1,102 @@
+@import 'tailwindcss';
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+@import '@fontsource/nunito/latin-700.css';
+@import '@fontsource/nunito/latin-800.css';
+
+@theme {
+  --color-bg: var(--km-bg);
+  --color-surface: var(--km-surface);
+  --color-card: var(--km-card);
+  --color-primary: var(--km-primary);
+  --color-primary-strong: var(--km-primary-strong);
+  --color-secondary: var(--km-secondary);
+  --color-ink: var(--km-text);
+  --color-sub: var(--km-subtext);
+  --color-line: var(--km-border);
+  --color-danger: var(--km-danger);
+  --color-success: var(--km-success);
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-num: 'Nunito', 'Pretendard Variable', system-ui, sans-serif;
+}
+
+:root {
+  --km-bg: #faf8f4;
+  --km-surface: #f3eee6;
+  --km-card: #ffffff;
+  --km-primary: #a28d75;
+  --km-primary-strong: #8a7660;
+  --km-secondary: #c9b9a6;
+  --km-text: #51483f;
+  --km-subtext: #95897c;
+  --km-border: #e8e1d8;
+  --km-danger: #b86e5e;
+  --km-success: #7f9a6f;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --km-bg: #2a2521;
+  --km-surface: #352f2a;
+  --km-card: #3d3631;
+  --km-primary: #c2ab90;
+  --km-primary-strong: #d4bfa6;
+  --km-secondary: #6e6155;
+  --km-text: #f1e9df;
+  --km-subtext: #b3a596;
+  --km-border: #4a423b;
+  --km-danger: #d68f7f;
+  --km-success: #a3bd92;
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--km-bg);
+  color: var(--km-text);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px; /* iOS 입력 시 확대 방지 */
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@keyframes km-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes km-drop {
+  0% { transform: translateY(0); }
+  35% { transform: translateY(6px) scale(0.95); }
+  100% { transform: translateY(0); }
+}
+@keyframes km-glow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--km-success) 40%, transparent); }
+  50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--km-success) 0%, transparent); }
+}
+.anim-up { animation: km-pop 220ms ease-out; }
+.anim-down { animation: km-drop 220ms ease-out; }
+.anim-glow { animation: km-glow 1.6s ease-in-out 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-up, .anim-down, .anim-glow { animation: none; }
+}

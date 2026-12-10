@@ -6,7 +6,11 @@ import { CounterDetailPage } from './pages/CounterDetailPage'
 import { CounterFormPage } from './pages/CounterFormPage'
 import { CounterListPage } from './pages/CounterListPage'
 import { HistoryPage } from './pages/HistoryPage'
-import { JournalPage, MaterialsPage, ToolsPage } from './pages/PlaceholderPages'
+import { GaugePage } from './pages/GaugePage'
+import { JournalPage, MaterialsPage } from './pages/PlaceholderPages'
+import { StitchPage } from './pages/StitchPage'
+import { TimerPage } from './pages/TimerPage'
+import { ToolsPage } from './pages/ToolsPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 function TabLayout() {
@@ -43,6 +47,9 @@ export default function App() {
         <Route path="/counter/:id" element={<CounterDetailPage />} />
         <Route path="/counter/:id/edit" element={<CounterFormPage />} />
         <Route path="/counter/:id/history" element={<HistoryPage />} />
+        <Route path="/tools/gauge" element={<GaugePage />} />
+        <Route path="/tools/stitches" element={<StitchPage />} />
+        <Route path="/tools/timer" element={<TimerPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<CounterListPage />} />
       </Routes>

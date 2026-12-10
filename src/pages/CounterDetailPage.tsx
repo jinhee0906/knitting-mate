@@ -1,15 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronRight, Copy, History, MoreHorizontal, Pencil, RotateCcw, Sun, Trash2 } from 'lucide-react'
+import { ChevronRight, Copy, History, MoreHorizontal, Pencil, Repeat, RotateCcw, Sun, Timer, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ActionSheet } from '../components/ActionSheet'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PageHeader } from '../components/PageHeader'
 import { ProgressBar } from '../components/ProgressBar'
+import { RepeatSection } from '../components/RepeatSection'
+import { TimerCard } from '../components/TimerCard'
 import { ACTION_LABEL, decrement, deleteCounter, duplicateCounter, getHistory, getProgress, increment, resetCounter, touchCounter } from '../db/counters'
 import { db } from '../db/db'
 import { useSettings } from '../db/settings'
 import { formatDateTime } from '../lib/format'
+import { formatDuration, localDate, repeatStatus } from '../lib/calc'
+import { listRepeatRules } from '../db/repeats'
 import { playSound, vibrate } from '../lib/sound'
 import { useWakeLock, wakeLockSupported } from '../lib/useWakeLock'
 
@@ -18,6 +22,8 @@ export function CounterDetailPage() {
   const navigate = useNavigate()
   const counter = useLiveQuery(async () => (await db.counters.get(id)) ?? null, [id])
   const recent = useLiveQuery(async () => (await getHistory(id)).slice(0, 5), [id])
+  const rules = useLiveQuery(() => listRepeatRules(id), [id])
+  const sessions = useLiveQuery(() => db.workSessions.where('counterId').equals(id).toArray(), [id])
   const settings = useSettings()
   const wakeActive = useWakeLock(settings.keepScreenOn && Boolean(counter))
 
@@ -45,6 +51,13 @@ export function CounterDetailPage() {
   }
 
   const progress = getProgress(counter.currentRow, counter.targetRow)
+  const dueRules = (rules ?? []).filter((r) => {
+    const st = repeatStatus(counter.currentRow, r.startRow, r.interval, r.totalRepeats, r.completedRepeats)
+    return st.dueNow && st.dueRepeat != null && r.completedRepeats < st.dueRepeat
+  })
+  const today = localDate(Date.now())
+  const todayMs = (sessions ?? []).filter((s) => s.date === today).reduce((a, s) => a + s.duration, 0)
+  const totalMs = (sessions ?? []).reduce((a, s) => a + s.duration, 0)
 
   const onPlus = async () => {
     vibrate(8)
@@ -116,6 +129,12 @@ export function CounterDetailPage() {
               </p>
             </div>
           )}
+          {dueRules.length > 0 && (
+            <a href="#repeat" onClick={(e) => { e.preventDefault(); document.getElementById('repeat')?.scrollIntoView({ behavior: 'smooth' }) }} className="mt-3 flex w-full items-center gap-2 rounded-2xl bg-primary/15 px-4 py-3 font-bold text-primary-strong" role="status">
+              <Repeat size={18} className="shrink-0" />
+              <span className="min-w-0 flex-1 truncate">이 단에서: {dueRules.map((r) => r.description).join(', ')}</span>
+            </a>
+          )}
         </div>
 
         <div className="space-y-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
@@ -162,6 +181,20 @@ export function CounterDetailPage() {
             <p className="mt-2 whitespace-pre-wrap leading-relaxed text-ink/90">{counter.memo}</p>
           </section>
         )}
+
+        <div id="repeat" className="scroll-mt-20">
+          <RepeatSection counterId={counter.id} currentRow={counter.currentRow} rules={rules ?? []} />
+        </div>
+
+        <section className="rounded-3xl border border-line bg-card p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-bold"><Timer size={18} /> 작업 타이머</h2>
+            <span className="text-sm text-sub">오늘 {formatDuration(todayMs, false)} · 누적 {formatDuration(totalMs, false)}</span>
+          </div>
+          <div className="mt-4">
+            <TimerCard counterId={counter.id} compact />
+          </div>
+        </section>
 
         <section className="rounded-3xl border border-line bg-card p-5">
           <div className="flex items-center justify-between">

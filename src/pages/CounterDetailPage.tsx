@@ -6,6 +6,7 @@ import { ActionSheet } from '../components/ActionSheet'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PageHeader } from '../components/PageHeader'
 import { ProgressBar } from '../components/ProgressBar'
+import { CounterRecords } from '../components/CounterRecords'
 import { RepeatSection } from '../components/RepeatSection'
 import { TimerCard } from '../components/TimerCard'
 import { ACTION_LABEL, decrement, deleteCounter, duplicateCounter, getHistory, getProgress, increment, resetCounter, touchCounter } from '../db/counters'
@@ -196,6 +197,8 @@ export function CounterDetailPage() {
           </div>
         </section>
 
+        <CounterRecords counterId={counter.id} />
+
         <section className="rounded-3xl border border-line bg-card p-5">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 font-bold"><History size={18} /> 최근 변경 이력</h2>
@@ -253,7 +256,7 @@ export function CounterDetailPage() {
       <ConfirmDialog
         open={confirm === 'delete'}
         title={`'${counter.name}' 카운터를 삭제할까요?`}
-        message="카운터와 변경 이력이 삭제되고 되돌릴 수 없어요. 연결된 도안과 작업 일지는 남아요."
+        message="카운터와 변경 이력, 반복 구간이 삭제되고 되돌릴 수 없어요. 연결된 도안, 작업 일지, 타이머 기록, 실과 바늘 정보는 남아요."
         confirmLabel="삭제"
         danger
         onCancel={() => setConfirm(null)}

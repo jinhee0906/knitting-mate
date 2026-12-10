@@ -154,7 +154,7 @@ describe('수정, 복제, 삭제', () => {
     await increment(c.id)
     await increment(other.id)
     const now = Date.now()
-    await db.patterns.add({ id: newId(), counterId: c.id, title: '도안', content: '', sections: [], createdAt: now, updatedAt: now })
+    await db.patterns.add({ id: newId(), counterId: c.id, title: '도안', content: '', steps: [], sections: [], createdAt: now, updatedAt: now })
     await db.journals.add({ id: newId(), counterId: c.id, date: '2026-12-09', content: '', photos: [], workDuration: null, memo: '', createdAt: now, updatedAt: now })
     await deleteCounter(c.id)
     expect(await db.counters.get(c.id)).toBeUndefined()

@@ -44,12 +44,19 @@ export interface PatternSection {
   content: string
 }
 
+export interface PatternStep {
+  id: ID
+  text: string
+  done: boolean
+}
+
 export interface Pattern {
   id: ID
   counterId: ID | null
   title: string
   content: string
-  sections: PatternSection[]
+  steps: PatternStep[] // 뜨개 순서 (3단계에서 추가, 없으면 [])
+  sections: PatternSection[] // 구간별 메모
   createdAt: number
   updatedAt: number
 }
@@ -134,8 +141,13 @@ export interface Journal {
 export interface Photo {
   id: ID
   journalId: ID
-  blob: Blob
+  /** 원본(긴 변 최대 1600px). iOS Safari 호환을 위해 Blob 대신 ArrayBuffer로 저장 */
+  data: ArrayBuffer
+  /** 목록용 썸네일(긴 변 최대 400px) */
+  thumb: ArrayBuffer
   mimeType: string
+  width: number
+  height: number
   createdAt: number
 }
 

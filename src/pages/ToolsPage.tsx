@@ -1,7 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Ruler, Shuffle, Timer } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { ComingSoon } from '../components/ComingSoon'
 import { PageHeader } from '../components/PageHeader'
 import { db } from '../db/db'
 import { elapsedMs } from '../db/timer'
@@ -37,7 +36,7 @@ export function ToolsPage() {
             <ChevronRight className="text-sub" size={20} />
           </Link>
         ))}
-        <ComingSoon phase="Phase 3" items={['실 소요량 계산 및 기록']} />
+        <p className="px-1 text-sm text-sub">실 사용량과 남은 양은 재료 탭의 실 정보와 카운터 상세의 '사용 실'에서 기록해요.</p>
       </div>
     </div>
   )

@@ -102,7 +102,7 @@ export function CounterListPage() {
       <ConfirmDialog
         open={deleting !== null}
         title={`'${deleting?.name}' 카운터를 삭제할까요?`}
-        message="카운터와 변경 이력이 삭제되고 되돌릴 수 없어요. 연결된 도안과 작업 일지는 남아요."
+        message="카운터와 변경 이력, 반복 구간이 삭제되고 되돌릴 수 없어요. 연결된 도안, 작업 일지, 타이머 기록, 실과 바늘 정보는 남아요."
         confirmLabel="삭제"
         danger
         onCancel={() => setDeleting(null)}

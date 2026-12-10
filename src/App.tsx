@@ -1,13 +1,18 @@
-import { useEffect } from 'react'
-import { HashRouter, Outlet, Route, Routes } from 'react-router-dom'
+import { useEffect, useMemo } from 'react'
+import { HashRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { BottomTabs } from './components/BottomTabs'
+import { Toaster } from './components/ui'
 import { useSettings } from './db/settings'
 import { CounterDetailPage } from './pages/CounterDetailPage'
 import { CounterFormPage } from './pages/CounterFormPage'
 import { CounterListPage } from './pages/CounterListPage'
 import { HistoryPage } from './pages/HistoryPage'
 import { GaugePage } from './pages/GaugePage'
-import { JournalPage, MaterialsPage } from './pages/PlaceholderPages'
+import { JournalEditPage } from './pages/JournalEditPage'
+import { JournalPage } from './pages/JournalPage'
+import { NeedleEditPage, YarnEditPage } from './pages/MaterialEditPages'
+import { MaterialsPage } from './pages/MaterialsPage'
+import { PatternEditPage } from './pages/PatternEditPage'
 import { StitchPage } from './pages/StitchPage'
 import { TimerPage } from './pages/TimerPage'
 import { ToolsPage } from './pages/ToolsPage'
@@ -20,6 +25,15 @@ function TabLayout() {
       <BottomTabs />
     </>
   )
+}
+
+/** 같은 화면 종류로 이동해도(새 기록 → 새 기록 등) 입력 상태가 섞이지 않도록 이동마다 새로 그린다. */
+let navCount = 0
+function Fresh({ children }: { children: React.ReactElement }) {
+  const location = useLocation()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const key = useMemo(() => ++navCount, [location])
+  return <div key={key}>{children}</div>
 }
 
 function ThemeSync() {
@@ -36,6 +50,7 @@ export default function App() {
   return (
     <HashRouter>
       <ThemeSync />
+      <Toaster />
       <Routes>
         <Route element={<TabLayout />}>
           <Route path="/" element={<CounterListPage />} />
@@ -43,13 +58,21 @@ export default function App() {
           <Route path="/journal" element={<JournalPage />} />
           <Route path="/materials" element={<MaterialsPage />} />
         </Route>
-        <Route path="/counter/new" element={<CounterFormPage />} />
-        <Route path="/counter/:id" element={<CounterDetailPage />} />
-        <Route path="/counter/:id/edit" element={<CounterFormPage />} />
-        <Route path="/counter/:id/history" element={<HistoryPage />} />
+        <Route path="/counter/new" element={<Fresh><CounterFormPage /></Fresh>} />
+        <Route path="/counter/:id" element={<Fresh><CounterDetailPage /></Fresh>} />
+        <Route path="/counter/:id/edit" element={<Fresh><CounterFormPage /></Fresh>} />
+        <Route path="/counter/:id/history" element={<Fresh><HistoryPage /></Fresh>} />
         <Route path="/tools/gauge" element={<GaugePage />} />
         <Route path="/tools/stitches" element={<StitchPage />} />
         <Route path="/tools/timer" element={<TimerPage />} />
+        <Route path="/journal/new" element={<Fresh><JournalEditPage /></Fresh>} />
+        <Route path="/journal/:id" element={<Fresh><JournalEditPage /></Fresh>} />
+        <Route path="/pattern/new" element={<Fresh><PatternEditPage /></Fresh>} />
+        <Route path="/pattern/:id" element={<Fresh><PatternEditPage /></Fresh>} />
+        <Route path="/yarn/new" element={<Fresh><YarnEditPage /></Fresh>} />
+        <Route path="/yarn/:id" element={<Fresh><YarnEditPage /></Fresh>} />
+        <Route path="/needle/new" element={<Fresh><NeedleEditPage /></Fresh>} />
+        <Route path="/needle/:id" element={<Fresh><NeedleEditPage /></Fresh>} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<CounterListPage />} />
       </Routes>

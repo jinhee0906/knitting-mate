@@ -10,7 +10,7 @@ const base = process.env.BASE_PATH ?? '/knitting-mate/'
 export default defineConfig({
   base,
   define: {
-    __APP_VERSION__: JSON.stringify('0.2.0 (Phase 2)'),
+    __APP_VERSION__: JSON.stringify('0.3.0 (Phase 3)'),
   },
   plugins: [
     react(),

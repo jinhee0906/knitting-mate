@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { HashRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { BottomTabs } from './components/BottomTabs'
 import { Toaster } from './components/ui'
+import { UpdateBanner } from './components/UpdateBanner'
 import { useSettings } from './db/settings'
 import { CounterDetailPage } from './pages/CounterDetailPage'
 import { CounterFormPage } from './pages/CounterFormPage'
@@ -16,6 +17,8 @@ import { PatternEditPage } from './pages/PatternEditPage'
 import { StitchPage } from './pages/StitchPage'
 import { TimerPage } from './pages/TimerPage'
 import { ToolsPage } from './pages/ToolsPage'
+import { PhotoManagePage } from './pages/PhotoManagePage'
+import { RestorePage } from './pages/RestorePage'
 import { SettingsPage } from './pages/SettingsPage'
 
 function TabLayout() {
@@ -51,6 +54,7 @@ export default function App() {
     <HashRouter>
       <ThemeSync />
       <Toaster />
+      <UpdateBanner />
       <Routes>
         <Route element={<TabLayout />}>
           <Route path="/" element={<CounterListPage />} />
@@ -74,6 +78,8 @@ export default function App() {
         <Route path="/needle/new" element={<Fresh><NeedleEditPage /></Fresh>} />
         <Route path="/needle/:id" element={<Fresh><NeedleEditPage /></Fresh>} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/settings/restore" element={<Fresh><RestorePage /></Fresh>} />
+        <Route path="/settings/photos" element={<PhotoManagePage />} />
         <Route path="*" element={<CounterListPage />} />
       </Routes>
     </HashRouter>

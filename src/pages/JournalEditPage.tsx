@@ -7,6 +7,7 @@ import { PageHeader } from '../components/PageHeader'
 import { PhotoViewer } from '../components/PhotoViewer'
 import { AutoTextarea, CounterSelect, Field, inputCls, PhotoThumb, SaveStatus } from '../components/ui'
 import { db, newId } from '../db/db'
+import { storageWarning } from '../db/backup'
 import { addPhotos, deleteJournal, removePhoto, saveJournal } from '../db/records'
 import type { Journal } from '../db/types'
 import { localDate } from '../lib/calc'
@@ -64,6 +65,8 @@ export function JournalEditPage() {
   const onFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return
     const list = Array.from(files)
+    const warning = await storageWarning(list.length * 400 * 1024)
+    if (warning) reportError(new Error(warning))
     setAdding(list.length)
     try {
       for (const f of list) {

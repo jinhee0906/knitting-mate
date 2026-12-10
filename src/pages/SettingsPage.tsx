@@ -1,8 +1,14 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { ChevronRight, Download, HardDrive, Upload } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { ComingSoon } from '../components/ComingSoon'
+import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
+import { formatBytes, getStorageInfo, type StorageInfo } from '../db/backup'
+import { db } from '../db/db'
 import { updateSettings, useSettings } from '../db/settings'
+import { formatDateTime } from '../lib/format'
 import { playSound } from '../lib/sound'
+import { useBackup } from '../lib/useBackup'
 import { wakeLockSupported } from '../lib/useWakeLock'
 
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -32,12 +38,55 @@ function Row({ title, desc, children }: { title: string; desc?: React.ReactNode;
   )
 }
 
+const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+
+export function StorageSection() {
+  const [info, setInfo] = useState<StorageInfo | null>(null)
+  const photoCount = useLiveQuery(() => db.photos.count(), [])
+  useEffect(() => {
+    void getStorageInfo().then(setInfo)
+  }, [photoCount])
+  const ratio = info?.usage != null && info.quota ? info.usage / info.quota : null
+  const warn = ratio != null && ratio > 0.8
+  return (
+    <section className="rounded-3xl border border-line bg-card p-5" data-testid="storage">
+      <h2 className="flex items-center gap-2 font-bold"><HardDrive size={18} /> 저장 공간</h2>
+      {info === null ? (
+        <p className="mt-3 text-sub">확인 중…</p>
+      ) : (
+        <>
+          {info.usage != null && info.quota ? (
+            <>
+              <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-surface">
+                <div className="h-full rounded-full" style={{ width: `${Math.max(1, Math.min(100, ratio! * 100))}%`, background: warn ? 'var(--km-danger)' : 'var(--km-primary)' }} />
+              </div>
+              <p className="mt-2 text-sm text-sub">
+                사용 {formatBytes(info.usage)} / 허용 {formatBytes(info.quota)} ({(ratio! * 100).toFixed(1)}%)
+              </p>
+            </>
+          ) : (
+            <p className="mt-3 text-sm text-sub">이 브라우저는 저장 용량 확인을 지원하지 않아요.</p>
+          )}
+          <p className="mt-1 text-sm text-sub">사진 {info.photoCount}장 · {formatBytes(info.photoBytes)} (사진은 1600px로 줄여 저장해요)</p>
+          <p className="mt-1 text-sm text-sub">
+            {info.persisted === true ? '영구 저장이 허용되어 있어요.' : '브라우저 사정에 따라 데이터가 지워질 수 있어서 정기적인 백업을 권해요.'}
+          </p>
+          {warn && <p className="mt-3 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger" role="alert">저장 공간을 80% 넘게 쓰고 있어요. 백업 파일을 저장한 뒤 오래된 일지의 사진을 정리해 주세요.</p>}
+          {info.photoCount > 0 && (
+            <Link to="/settings/photos" className="mt-3 flex h-12 items-center justify-center gap-1 rounded-2xl bg-surface font-semibold">
+              사진 용량 관리 <ChevronRight size={18} />
+            </Link>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 export function SettingsPage() {
   const s = useSettings()
-  const [persisted, setPersisted] = useState<boolean | null>(null)
-  useEffect(() => {
-    navigator.storage?.persisted?.().then(setPersisted).catch(() => setPersisted(null))
-  }, [])
+  const backup = useBackup()
+  const daysSince = s.lastBackupAt ? Math.floor((Date.now() - s.lastBackupAt) / 86_400_000) : null
 
   return (
     <div className="min-h-dvh pb-16">
@@ -81,20 +130,37 @@ export function SettingsPage() {
           </Row>
         </section>
 
-        <section className="rounded-3xl border border-line bg-card p-5">
-          <h2 className="font-bold">데이터</h2>
+        <section className="rounded-3xl border border-line bg-card p-5" data-testid="backup">
+          <h2 className="font-bold">데이터 백업과 복원</h2>
           <p className="mt-2 text-sm leading-relaxed text-sub">
-            모든 기록은 이 기기 안에만 저장돼요. {persisted === true ? '브라우저에 영구 저장이 허용되어 있어요.' : persisted === false ? '브라우저가 저장 공간이 부족할 때 데이터를 지울 수 있으니 백업 기능이 추가되면 꼭 백업해 주세요.' : ''}
+            모든 기록은 이 기기 안에만 저장돼요. 브라우저 데이터를 지우거나 기기를 바꾸면 사라질 수 있으니 백업 파일을 파일 앱이나 iCloud Drive에 저장해 두세요.
           </p>
-          <div className="mt-3">
-            <ComingSoon phase="Phase 4" items={['JSON 백업 (사진 포함)', 'JSON 복원 (미리보기, 복원 전 자동 보관)']} />
+          <p className={`mt-2 text-sm font-semibold ${daysSince == null || daysSince >= 7 ? 'text-danger' : 'text-success'}`} data-testid="last-backup">
+            {s.lastBackupAt ? `마지막 백업: ${formatDateTime(s.lastBackupAt).slice(0, 16)}${daysSince! >= 7 ? ` (${daysSince}일 전)` : ''}` : '아직 백업한 적이 없어요'}
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <button type="button" onClick={() => void backup.run()} disabled={backup.busy} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-primary font-bold text-white disabled:opacity-60">
+              <Download size={20} /> {backup.busy ? '만드는 중…' : '백업하기'}
+            </button>
+            <Link to="/settings/restore" className="flex h-14 items-center justify-center gap-2 rounded-2xl border-2 border-line font-bold">
+              <Upload size={20} /> 복원하기
+            </Link>
           </div>
+          {backup.message && <p className="mt-3 rounded-2xl bg-surface px-4 py-3 text-sm" role="status">{backup.message}</p>}
+          <p className="mt-3 text-sm text-sub">백업에는 카운터, 변경 이력, 반복 구간, 타이머 기록, 도안, 작업 일지와 사진, 실, 바늘, 설정이 모두 들어가요.</p>
         </section>
+
+        <StorageSection />
 
         <section className="rounded-3xl border border-line bg-card p-5">
           <h2 className="font-bold">앱 정보</h2>
           <p className="mt-2 text-sm text-sub">Knitting Mate · 버전 {__APP_VERSION__}</p>
           <p className="mt-1 text-sm text-sub">로그인 없이, 인터넷 연결 없이 쓰는 개인용 뜨개질 도우미</p>
+          {!isStandalone() && (
+            <p className="mt-3 rounded-2xl bg-surface px-4 py-3 text-sm leading-relaxed text-sub">
+              iPhone에서는 Safari 아래쪽 공유 버튼 &gt; "홈 화면에 추가"를 누르면 앱처럼 전체 화면으로 쓸 수 있어요. 홈 화면 앱과 Safari는 저장 공간이 따로라서, 한쪽에서 쓰던 기록은 백업/복원으로 옮겨야 해요.
+            </p>
+          )}
         </section>
       </div>
     </div>

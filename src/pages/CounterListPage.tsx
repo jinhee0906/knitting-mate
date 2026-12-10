@@ -10,12 +10,16 @@ import { deleteCounter, duplicateCounter, getProgress } from '../db/counters'
 import { db } from '../db/db'
 import type { Counter } from '../db/types'
 import { formatRelative } from '../lib/format'
+import { useSettings } from '../db/settings'
 
 export function CounterListPage() {
   const counters = useLiveQuery(() => db.counters.orderBy('lastUsedAt').reverse().toArray(), [])
   const navigate = useNavigate()
   const [menuFor, setMenuFor] = useState<Counter | null>(null)
   const [deleting, setDeleting] = useState<Counter | null>(null)
+  const settings = useSettings()
+  const [now] = useState(() => Date.now())
+  const needBackup = !settings.lastBackupAt || now - settings.lastBackupAt > 7 * 86_400_000
 
   return (
     <div className="min-h-dvh pb-28">
@@ -71,6 +75,11 @@ export function CounterListPage() {
               )
             })}
           </ul>
+        )}
+        {counters && counters.length > 0 && needBackup && (
+          <Link to="/settings" className="mt-4 block rounded-2xl bg-surface px-4 py-3 text-sm text-sub" data-testid="backup-reminder">
+            {settings.lastBackupAt ? '마지막 백업이 일주일 넘게 지났어요.' : '아직 백업한 적이 없어요.'} <b className="text-primary-strong">설정에서 백업하기 →</b>
+          </Link>
         )}
       </div>
 

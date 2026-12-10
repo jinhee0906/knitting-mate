@@ -10,16 +10,17 @@ const base = process.env.BASE_PATH ?? '/knitting-mate/'
 export default defineConfig({
   base,
   define: {
-    __APP_VERSION__: JSON.stringify('0.3.0 (Phase 3)'),
+    __APP_VERSION__: JSON.stringify('1.0.0'),
   },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
+        id: base,
         name: 'Knitting Mate',
         short_name: 'Knitting Mate',
         description: '개인용 뜨개질 관리 앱',
@@ -38,6 +39,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,mp3}'],
+        globIgnores: ['splash/**'],
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: 'index.html',
       },

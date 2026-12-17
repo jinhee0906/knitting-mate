@@ -98,9 +98,9 @@ describe('타이머', () => {
   })
   it('날짜별 누적 시간', () => {
     const totals = dailyTotals([
-      { id: '1', counterId: null, date: '2026-12-09', startTime: 0, endTime: 0, duration: 1000 },
-      { id: '2', counterId: null, date: '2026-12-10', startTime: 0, endTime: 0, duration: 2000 },
-      { id: '3', counterId: null, date: '2026-12-09', startTime: 0, endTime: 0, duration: 3000 },
+      { date: '2026-12-09', duration: 1000 },
+      { date: '2026-12-10', duration: 2000 },
+      { date: '2026-12-09', duration: 3000 },
     ])
     expect(totals).toEqual([
       { date: '2026-12-10', totalMs: 2000, count: 1 },

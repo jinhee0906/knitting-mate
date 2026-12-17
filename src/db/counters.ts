@@ -1,6 +1,7 @@
 import Dexie from 'dexie'
 import { db, newId } from './db'
 import type { Counter, CounterHistory, HistoryAction } from './types'
+import { endLiveFor } from './worktime'
 
 export const COUNTER_COLORS = [
   '#A28D75', // 브라운
@@ -19,6 +20,8 @@ export interface CounterInput {
   startRow: number
   memo: string
   color: string
+  /** 생성 시 넣을 폴더. 수정할 때는 무시한다(폴더 이동은 moveCounters). */
+  folderId?: string | null
 }
 
 export class CounterError extends Error {}
@@ -38,16 +41,26 @@ function cleanInput(input: CounterInput): CounterInput {
 export async function createCounter(input: CounterInput): Promise<Counter> {
   const data = cleanInput(input)
   const now = Date.now()
-  const counter: Counter = {
-    id: newId(),
-    ...data,
-    currentRow: data.startRow,
-    createdAt: now,
-    updatedAt: now,
-    lastUsedAt: now,
-  }
-  await db.counters.add(counter)
-  return counter
+  return db.transaction('rw', db.counters, db.folders, async () => {
+    const folderId = input.folderId && (await db.folders.get(input.folderId)) ? input.folderId : null
+    // 직접 정렬을 쓰는 중이라면 새 카운터가 맨 위에 오도록 가장 작은 순서보다 하나 작게 둔다
+    let sortOrder: number | null = null
+    const min = await db.counters.filter((c) => c.sortOrder != null).toArray()
+    if (min.length) sortOrder = Math.min(...min.map((c) => c.sortOrder!)) - 1
+    const counter: Counter = {
+      id: newId(),
+      ...data,
+      currentRow: data.startRow,
+      createdAt: now,
+      updatedAt: now,
+      lastUsedAt: now,
+      folderId,
+      completedAt: null,
+      sortOrder,
+    }
+    await db.counters.add(counter)
+    return counter
+  })
 }
 
 /** 이름, 목표, 시작 단수, 메모, 색상을 수정한다. 현재 단수는 바꾸지 않는다. */
@@ -113,13 +126,14 @@ export async function touchCounter(id: string) {
 export async function duplicateCounter(id: string): Promise<Counter> {
   const src = await db.counters.get(id)
   if (!src) throw new CounterError('카운터를 찾을 수 없어요.')
-  return db.transaction('rw', [db.counters, db.repeatRules], async () => {
+  return db.transaction('rw', [db.counters, db.repeatRules, db.folders], async () => {
     const copy = await createCounter({
       name: `${src.name} (복사본)`,
       targetRow: src.targetRow,
       startRow: src.startRow,
       memo: src.memo,
       color: src.color,
+      folderId: src.folderId ?? null,
     })
     const rules = await db.repeatRules.where('counterId').equals(id).toArray()
     const now = Date.now()
@@ -135,10 +149,15 @@ export async function duplicateCounter(id: string): Promise<Counter> {
  * 도안, 작업 일지, 타이머 기록은 지우지 않고 연결만 해제한다.
  */
 export async function deleteCounter(id: string): Promise<void> {
+  // 진행 중인 자동 측정이 있으면 먼저 저장한다 (기록은 연결 없이 남는다)
+  await endLiveFor(id)
   await db.transaction(
     'rw',
-    [db.counters, db.counterHistory, db.repeatRules, db.counterYarns, db.counterNeedles, db.patterns, db.journals, db.workSessions, db.activeTimer],
+    [db.counters, db.counterHistory, db.repeatRules, db.counterYarns, db.counterNeedles, db.patterns, db.journals, db.workSessions, db.activeTimer, db.counterPatterns, db.pdfPositions],
     async () => {
+      // PDF 도안은 연결만 지우고 보관함의 원본은 남긴다
+      await db.counterPatterns.where('counterId').equals(id).delete()
+      await db.pdfPositions.where('counterId').equals(id).delete()
       await db.counterHistory.where('counterId').equals(id).delete()
       await db.repeatRules.where('counterId').equals(id).delete()
       await db.counterYarns.where('counterId').equals(id).delete()
@@ -185,4 +204,58 @@ export const ACTION_LABEL: Record<HistoryAction, string> = {
   reset: '초기화',
   restore: '복구',
   edit: '수정',
+}
+
+// ───────────── 폴더 이동, 완료, 정렬 (v2) ─────────────
+
+/** 여러 카운터를 한 폴더로 옮긴다. folderId가 null이면 폴더에서 빼서 전체 목록에만 둔다. 다른 데이터는 건드리지 않는다. */
+export async function moveCounters(ids: string[], folderId: string | null): Promise<void> {
+  await db.transaction('rw', db.counters, db.folders, async () => {
+    if (folderId && !(await db.folders.get(folderId))) throw new CounterError('폴더를 찾을 수 없어요.')
+    await db.counters.where('id').anyOf(ids).modify({ folderId })
+  })
+}
+
+/** 완료 처리: 진행 중 목록에서 빠지고 완료 작품 보관함으로 간다. 단수, 기록, 연결 데이터는 그대로다. */
+export async function completeCounter(id: string, now = Date.now()): Promise<void> {
+  await endLiveFor(id, now)
+  const n = await db.counters.update(id, { completedAt: now, updatedAt: now })
+  if (!n) throw new CounterError('카운터를 찾을 수 없어요.')
+}
+
+/** 진행 중으로 되돌린다. 같은 카운터를 그대로 되살리므로 데이터가 복제되거나 사라지지 않는다. */
+export async function uncompleteCounter(id: string, now = Date.now()): Promise<void> {
+  await db.transaction('rw', db.counters, db.folders, async () => {
+    const c = await db.counters.get(id)
+    if (!c) throw new CounterError('카운터를 찾을 수 없어요.')
+    // 그사이 폴더가 삭제되었다면 폴더 미지정으로
+    const folderId = c.folderId && (await db.folders.get(c.folderId)) ? c.folderId : null
+    await db.counters.update(id, { completedAt: null, folderId, lastUsedAt: now, updatedAt: now })
+  })
+}
+
+/** 정렬: 직접 정렬은 sortOrder 오름차순, 순서가 없는 카운터는 최근 사용순으로 그 아래. */
+export function sortCounters<T extends Pick<Counter, 'lastUsedAt' | 'sortOrder'>>(list: T[], mode: 'recent' | 'manual'): T[] {
+  const recent = (a: T, b: T) => b.lastUsedAt - a.lastUsedAt
+  if (mode === 'recent') return [...list].sort(recent)
+  return [...list].sort((a, b) => {
+    if (a.sortOrder != null && b.sortOrder != null) return a.sortOrder - b.sortOrder || recent(a, b)
+    if (a.sortOrder != null) return -1
+    if (b.sortOrder != null) return 1
+    return recent(a, b)
+  })
+}
+
+/**
+ * 직접 정렬 저장. orderedIds는 화면에 보이는 카운터들의 새 순서.
+ * 전체 순서에서 이 카운터들이 차지하던 자리만 새 순서로 바꿔 끼우므로, 폴더 화면에서 바꿔도 다른 카운터 순서는 그대로다.
+ */
+export async function reorderCounters(orderedIds: string[]): Promise<void> {
+  await db.transaction('rw', db.counters, async () => {
+    const all = sortCounters(await db.counters.toArray(), 'manual')
+    const moving = new Set(orderedIds)
+    const queue = [...orderedIds]
+    const next = all.map((c) => (moving.has(c.id) ? queue.shift()! : c.id))
+    await Promise.all(next.map((id, i) => db.counters.update(id, { sortOrder: i })))
+  })
 }

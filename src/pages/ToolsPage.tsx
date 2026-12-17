@@ -1,23 +1,24 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronRight, Ruler, Shuffle, Timer } from 'lucide-react'
+import { ChevronRight, Ruler, Shuffle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { db } from '../db/db'
-import { elapsedMs } from '../db/timer'
+import { KnitIcon } from '../icons/knit'
 import { formatDuration } from '../lib/calc'
 import { useNow } from '../lib/useNow'
 
 export function ToolsPage() {
-  const timer = useLiveQuery(async () => (await db.activeTimer.get('active')) ?? null, [])
-  const now = useNow(Boolean(timer?.runningSince))
+  const live = useLiveQuery(async () => (await db.liveSession.get('live')) ?? null, [])
+  const now = useNow(Boolean(live))
+  const WorkTime = (p: { size?: number }) => <KnitIcon name="worktime" size={p.size} />
   const items = [
     { to: '/tools/gauge', icon: Ruler, title: '게이지 계산기', desc: '10cm 게이지로 필요한 코수와 단수 계산' },
     { to: '/tools/stitches', icon: Shuffle, title: '코수 계산기', desc: '늘림, 줄임 코수와 균등 배분 순서' },
     {
       to: '/tools/timer',
-      icon: Timer,
-      title: '뜨개질 타이머',
-      desc: timer ? `${timer.runningSince ? '진행 중' : '일시정지'} · ${formatDuration(elapsedMs(timer, now))}` : '작업 시간 측정과 날짜별 기록',
+      icon: WorkTime,
+      title: '작업 시간',
+      desc: live ? `${live.counterName} 측정 중 · ${formatDuration(now - live.startedAt)}` : '카운터별 자동 기록, 날짜별·주간·월간 통계',
     },
   ]
   return (

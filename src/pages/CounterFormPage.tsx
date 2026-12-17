@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { COUNTER_COLORS, CounterError, createCounter, updateCounter } from '../db/counters'
 import { db } from '../db/db'
+import { listFolders } from '../db/folders'
 
 const fieldCls = 'mt-2 h-13 w-full rounded-2xl border border-line bg-card px-4 text-[17px] outline-none focus:border-primary'
 
@@ -13,6 +14,9 @@ export function CounterFormPage() {
   const editing = Boolean(id)
   const navigate = useNavigate()
   const existing = useLiveQuery(() => (id ? db.counters.get(id) : undefined), [id])
+  const folders = useLiveQuery(() => listFolders(), [])
+  const [params] = useSearchParams()
+  const [folderId, setFolderId] = useState<string>(params.get('folder') ?? '')
 
   const [name, setName] = useState('')
   const [target, setTarget] = useState('')
@@ -44,6 +48,7 @@ export function CounterFormPage() {
       startRow: start.trim() === '' ? 0 : Number(start),
       memo,
       color,
+      folderId: folderId || null,
     }
     try {
       setSaving(true)
@@ -102,6 +107,18 @@ export function CounterFormPage() {
             ))}
           </div>
         </fieldset>
+
+        {!editing && folders && folders.length > 0 && (
+          <label className="block">
+            <span className="font-semibold">폴더</span>
+            <select className={`${fieldCls} font-semibold`} value={folderId} onChange={(e) => setFolderId(e.target.value)}>
+              <option value="">폴더 없음 (전체 목록에만)</option>
+              {folders.map((f) => (
+                <option key={f.id} value={f.id}>{f.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <label className="block">
           <span className="font-semibold">메모</span>

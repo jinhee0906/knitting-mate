@@ -13,13 +13,16 @@ import { JournalEditPage } from './pages/JournalEditPage'
 import { JournalPage } from './pages/JournalPage'
 import { NeedleEditPage, YarnEditPage } from './pages/MaterialEditPages'
 import { MaterialsPage } from './pages/MaterialsPage'
-import { PatternEditPage } from './pages/PatternEditPage'
+import { PatternEditPage, PatternRoute } from './pages/PatternEditPage'
+import { PdfViewerPage } from './pages/PdfViewerPage'
 import { StitchPage } from './pages/StitchPage'
 import { TimerPage } from './pages/TimerPage'
 import { ToolsPage } from './pages/ToolsPage'
 import { PhotoManagePage } from './pages/PhotoManagePage'
 import { RestorePage } from './pages/RestorePage'
 import { SettingsPage } from './pages/SettingsPage'
+import { IconPreviewPage } from './pages/IconPreviewPage'
+import { ArchivePage, FolderFormPage, FolderPage } from './pages/FolderPages'
 
 function TabLayout() {
   return (
@@ -62,17 +65,22 @@ export default function App() {
           <Route path="/journal" element={<JournalPage />} />
           <Route path="/materials" element={<MaterialsPage />} />
         </Route>
+        <Route path="/folder/new" element={<Fresh><FolderFormPage /></Fresh>} />
+        <Route path="/folder/:id" element={<Fresh><FolderPage /></Fresh>} />
+        <Route path="/folder/:id/edit" element={<Fresh><FolderFormPage /></Fresh>} />
+        <Route path="/archive" element={<ArchivePage />} />
         <Route path="/counter/new" element={<Fresh><CounterFormPage /></Fresh>} />
         <Route path="/counter/:id" element={<Fresh><CounterDetailPage /></Fresh>} />
         <Route path="/counter/:id/edit" element={<Fresh><CounterFormPage /></Fresh>} />
         <Route path="/counter/:id/history" element={<Fresh><HistoryPage /></Fresh>} />
         <Route path="/tools/gauge" element={<GaugePage />} />
         <Route path="/tools/stitches" element={<StitchPage />} />
-        <Route path="/tools/timer" element={<TimerPage />} />
+        <Route path="/tools/timer" element={<Fresh><TimerPage /></Fresh>} />
         <Route path="/journal/new" element={<Fresh><JournalEditPage /></Fresh>} />
         <Route path="/journal/:id" element={<Fresh><JournalEditPage /></Fresh>} />
         <Route path="/pattern/new" element={<Fresh><PatternEditPage /></Fresh>} />
-        <Route path="/pattern/:id" element={<Fresh><PatternEditPage /></Fresh>} />
+        <Route path="/pattern/:id" element={<Fresh><PatternRoute /></Fresh>} />
+        <Route path="/pdf/:id" element={<Fresh><PdfViewerPage /></Fresh>} />
         <Route path="/yarn/new" element={<Fresh><YarnEditPage /></Fresh>} />
         <Route path="/yarn/:id" element={<Fresh><YarnEditPage /></Fresh>} />
         <Route path="/needle/new" element={<Fresh><NeedleEditPage /></Fresh>} />
@@ -80,6 +88,7 @@ export default function App() {
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/settings/restore" element={<Fresh><RestorePage /></Fresh>} />
         <Route path="/settings/photos" element={<PhotoManagePage />} />
+        <Route path="/settings/icons" element={<IconPreviewPage />} />
         <Route path="*" element={<CounterListPage />} />
       </Routes>
     </HashRouter>

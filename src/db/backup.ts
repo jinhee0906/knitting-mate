@@ -1,10 +1,10 @@
 import Dexie, { type Table } from 'dexie'
-import { db } from './db'
+import { db, normalizeCounterFields, normalizeSessionFields } from './db'
 import type { Photo } from './types'
 
 export const BACKUP_APP = 'knitting-mate'
 export const BACKUP_FORMAT = 1
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 export const TABLES = [
   'counters',
@@ -20,19 +20,25 @@ export const TABLES = [
   'needles',
   'counterNeedles',
   'settings',
+  'folders',
+  'counterPatterns',
+  'pdfPositions',
 ] as const
 export type TableName = (typeof TABLES)[number]
 
 export const CATEGORIES = [
-  { key: 'counters', label: '카운터', detail: '변경 이력, 반복 구간 포함', tables: ['counters', 'counterHistory', 'repeatRules'] },
-  { key: 'timer', label: '타이머 기록', detail: '작업 시간, 진행 중 타이머', tables: ['workSessions', 'activeTimer'] },
-  { key: 'patterns', label: '도안', detail: '', tables: ['patterns'] },
+  { key: 'counters', label: '카운터', detail: '변경 이력, 반복 구간, 폴더, 완료 작품 포함', tables: ['counters', 'counterHistory', 'repeatRules', 'folders'] },
+  { key: 'timer', label: '작업 시간 기록', detail: '자동 측정 기록, 이전 타이머 기록', tables: ['workSessions', 'activeTimer'] },
+  { key: 'patterns', label: '도안', detail: 'PDF 도안 정보, 카운터 연결, 마지막 열람 페이지 포함 (PDF 원본 파일은 따로 내보내요)', tables: ['patterns', 'counterPatterns', 'pdfPositions'] },
   { key: 'journals', label: '작업 일지', detail: '첨부 사진 포함', tables: ['journals', 'photos'] },
   { key: 'yarns', label: '실', detail: '작품별 사용 실 연결 포함', tables: ['yarns', 'counterYarns'] },
   { key: 'needles', label: '바늘', detail: '작품별 사용 바늘 연결 포함', tables: ['needles', 'counterNeedles'] },
-  { key: 'settings', label: '설정', detail: '테마, 효과음, 화면 유지', tables: ['settings'] },
+  { key: 'settings', label: '설정', detail: '테마, 효과음, 화면 유지, 정렬 방식', tables: ['settings'] },
 ] as const satisfies readonly { key: string; label: string; detail: string; tables: readonly TableName[] }[]
 export type CategoryKey = (typeof CATEGORIES)[number]['key']
+
+/** 새 버전에서 추가된 테이블. 이전 버전 백업에 없으면 빈 목록으로 본다. */
+const OPTIONAL_TABLES: readonly TableName[] = ['folders', 'counterPatterns', 'pdfPositions']
 
 type Rows = Record<TableName, Record<string, unknown>[]>
 
@@ -110,6 +116,9 @@ const REQUIRED: Record<TableName, [string, T][]> = {
   needles: [['id', 'string'], ['type', 'string'], ['size', 'number?'], ['createdAt', 'number']],
   counterNeedles: [['id', 'string'], ['counterId', 'string'], ['needleId', 'string']],
   settings: [['id', 'string']],
+  folders: [['id', 'string'], ['name', 'string'], ['color', 'string'], ['icon', 'string'], ['order', 'number']],
+  counterPatterns: [['id', 'string'], ['counterId', 'string'], ['patternId', 'string']],
+  pdfPositions: [['id', 'string'], ['counterId', 'string'], ['patternId', 'string'], ['page', 'number']],
 }
 const LABEL: Record<TableName, string> = {
   counters: '카운터',
@@ -125,6 +134,9 @@ const LABEL: Record<TableName, string> = {
   needles: '바늘',
   counterNeedles: '바늘 연결',
   settings: '설정',
+  folders: '폴더',
+  counterPatterns: 'PDF 도안 연결',
+  pdfPositions: 'PDF 열람 위치',
 }
 
 const B64 = /^[A-Za-z0-9+/]*={0,2}$/
@@ -208,7 +220,8 @@ export function validateBackup(text: string): ValidationResult {
     errors.push('작업 일지의 사진 데이터가 백업 파일에 없어요.')
   }
 
-  for (const c of CATEGORIES) available[c.key] = c.tables.every((t) => Array.isArray(b.data[t]))
+  for (const c of CATEGORIES)
+    available[c.key] = c.tables.every((t) => Array.isArray(b.data[t]) || (OPTIONAL_TABLES.includes(t) && b.data[t] === undefined))
   if (!Object.values(available).some(Boolean)) errors.push('복원할 수 있는 데이터가 없어요.')
   const uniq = [...new Set(errors)]
   return { ok: uniq.length === 0, errors: uniq.slice(0, 6), backup: uniq.length ? undefined : b, available, counts }
@@ -237,6 +250,12 @@ export class RestoreError extends Error {}
 function toRows(b: BackupFile, t: TableName): Record<string, unknown>[] {
   const rows = (b.data[t] ?? []) as Record<string, unknown>[]
   if (t === 'photos') return rows.map((p) => ({ ...p, data: base64ToBuffer(p.data as string), thumb: base64ToBuffer(p.thumb as string) }))
+  // 이전 버전 백업: 새 필드를 기본값으로 채운다 (카운터는 폴더 미지정, 진행 중)
+  if (t === 'counters') return rows.map((c) => normalizeCounterFields({ ...c }))
+  if (t === 'workSessions') {
+    const names = new Map(((b.data.counters ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]))
+    return rows.map((s) => normalizeSessionFields({ ...s }, names))
+  }
   return rows
 }
 

@@ -6,6 +6,9 @@ import { PageHeader } from '../components/PageHeader'
 import { CounterChip, PhotoThumb, SearchBox, Segmented } from '../components/ui'
 import { db } from '../db/db'
 import { groupJournalsByDate, normalizePattern, searchPatterns } from '../db/records'
+import { isPdf } from '../db/pdfPatterns'
+import { NewPatternSheet } from '../components/PdfUpload'
+import { formatSize, PdfThumb } from '../components/PdfThumb'
 import type { Journal } from '../db/types'
 import { formatRelative } from '../lib/format'
 
@@ -99,15 +102,22 @@ function JournalList() {
 
 function PatternList() {
   const [q, setQ] = useState('')
+  const [newOpen, setNewOpen] = useState(false)
   const patterns = useLiveQuery(() => db.patterns.toArray(), [])
+  const linkCounts = useLiveQuery(async () => {
+    const m = new Map<string, number>()
+    await db.counterPatterns.each((l) => m.set(l.patternId, (m.get(l.patternId) ?? 0) + 1))
+    return m
+  }, [])
+  const files = useLiveQuery(async () => new Set((await db.pdfFiles.toCollection().primaryKeys()) as string[]), [])
   const list = searchPatterns(patterns ?? [], q)
   return (
     <>
-      <SearchBox value={q} onChange={setQ} placeholder="도안 제목, 내용 검색" />
+      <SearchBox value={q} onChange={setQ} placeholder="도안 제목, 내용, 파일명 검색" />
       {patterns && patterns.length === 0 && (
         <div className="mt-12 text-center">
           <p className="text-lg font-semibold">아직 도안이 없어요</p>
-          <p className="mt-2 text-sub">도안과 뜨개 순서를 적어 두고 카운터와 연결해 보세요.</p>
+          <p className="mt-2 text-sub">PDF 도안을 올리거나 도안과 뜨개 순서를 적어 두고 카운터와 연결해 보세요.</p>
         </div>
       )}
       {patterns && patterns.length > 0 && list.length === 0 && <p className="mt-8 text-center text-sub">'{q}'에 맞는 도안이 없어요</p>}
@@ -115,6 +125,24 @@ function PatternList() {
         {list.map((p0) => {
           const p = normalizePattern(p0)
           const done = p.steps.filter((s) => s.done).length
+          if (isPdf(p))
+            return (
+              <li key={p.id}>
+                <Link to={`/pattern/${p.id}`} className="flex gap-3 rounded-3xl border border-line bg-card p-3 active:bg-surface" data-testid="pdf-card">
+                  <PdfThumb patternId={p.id} className="h-24 w-[4.5rem]" />
+                  <div className="min-w-0 flex-1 py-1">
+                    <p className="truncate text-[17px] font-bold">{p.title || '제목 없음'}</p>
+                    {p.description && <p className="mt-0.5 line-clamp-2 text-[15px] text-sub">{p.description}</p>}
+                    <p className="mt-1 truncate text-sm text-sub">
+                      {p.pdf?.pageCount}쪽 · {formatSize(p.pdf?.fileSize ?? 0)} · {p.pdf?.fileName}
+                    </p>
+                    <p className="mt-0.5 text-sm text-sub">
+                      {files && !files.has(p.id) ? <b className="text-danger">원본 파일 없음</b> : `카운터 ${linkCounts?.get(p.id) ?? 0}개 연결`}
+                    </p>
+                  </div>
+                </Link>
+              </li>
+            )
           return (
             <li key={p.id}>
               <Link to={`/pattern/${p.id}`} className="block rounded-3xl border border-line bg-card p-4 active:bg-surface" data-testid="pattern-card">
@@ -135,9 +163,10 @@ function PatternList() {
           )
         })}
       </ul>
-      <Link to="/pattern/new" className="fixed right-5 z-20 flex h-14 items-center gap-2 rounded-full bg-primary px-5 font-bold text-white" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }}>
+      <button type="button" onClick={() => setNewOpen(true)} className="fixed right-5 z-20 flex h-14 items-center gap-2 rounded-full bg-primary px-5 font-bold text-white" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }}>
         <Plus size={22} /> 새 도안
-      </Link>
+      </button>
+      <NewPatternSheet open={newOpen} onClose={() => setNewOpen(false)} />
     </>
   )
 }

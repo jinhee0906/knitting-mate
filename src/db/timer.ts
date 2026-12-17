@@ -42,19 +42,25 @@ export async function resumeTimer(now = Date.now()): Promise<void> {
 
 /** 종료: 작업 기록(WorkSession)을 남기고 진행 중 타이머를 지운다. 1초 미만은 기록하지 않는다. */
 export async function stopTimer(now = Date.now()): Promise<WorkSession | null> {
-  return db.transaction('rw', db.activeTimer, db.workSessions, async () => {
+  return db.transaction('rw', db.activeTimer, db.workSessions, db.counters, async () => {
     const t = await db.activeTimer.get('active')
     if (!t) return null
     const duration = elapsedMs(t, now)
     await db.activeTimer.delete('active')
     if (duration < 1000) return null
+    const counter = t.counterId ? await db.counters.get(t.counterId) : undefined
     const session: WorkSession = {
       id: newId(),
       counterId: t.counterId,
+      counterName: counter?.name ?? '',
       date: localDate(t.firstStartedAt),
       startTime: t.firstStartedAt,
       endTime: now,
       duration,
+      auto: false,
+      edited: false,
+      createdAt: now,
+      updatedAt: now,
     }
     await db.workSessions.add(session)
     return session
@@ -65,10 +71,6 @@ export async function setTimerCounter(counterId: string | null): Promise<void> {
   await db.activeTimer.update('active', { counterId })
 }
 
-export async function deleteSession(id: string): Promise<void> {
-  await db.workSessions.delete(id)
-}
-
 export interface DailyTotal {
   date: string
   totalMs: number
@@ -76,7 +78,7 @@ export interface DailyTotal {
 }
 
 /** 날짜별 누적 시간 (최근 날짜 먼저). counterId를 주면 그 카운터만. */
-export function dailyTotals(sessions: WorkSession[]): DailyTotal[] {
+export function dailyTotals(sessions: Pick<WorkSession, 'date' | 'duration'>[]): DailyTotal[] {
   const map = new Map<string, DailyTotal>()
   for (const s of sessions) {
     const d = map.get(s.date) ?? { date: s.date, totalMs: 0, count: 0 }

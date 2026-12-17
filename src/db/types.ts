@@ -11,6 +11,22 @@ export interface Counter {
   createdAt: number
   updatedAt: number
   lastUsedAt: number
+  /** v2: 소속 폴더. null이면 폴더 미지정(전체 목록에만 표시) */
+  folderId: ID | null
+  /** v2: 완료 처리 시각. null이면 진행 중 */
+  completedAt: number | null
+  /** v2: 직접 정렬 순서(작을수록 위). null이면 아직 직접 정렬한 적 없음 */
+  sortOrder: number | null
+}
+
+export interface Folder {
+  id: ID
+  name: string
+  color: string
+  icon: string // 커스텀 아이콘 이름 (src/icons/knit.tsx의 FOLDER_ICONS)
+  order: number
+  createdAt: number
+  updatedAt: number
 }
 
 export type HistoryAction = 'increment' | 'decrement' | 'reset' | 'restore' | 'edit'
@@ -116,6 +132,25 @@ export interface WorkSession {
   startTime: number
   endTime: number
   duration: number // ms
+  /** v2: 기록 당시 작품(카운터) 이름 */
+  counterName: string
+  /** v2: 카운터 상세 진입으로 자동 측정된 기록인지 (이전 수동 타이머 기록은 false) */
+  auto: boolean
+  /** v2: 사용자가 시각이나 시간을 고친 기록인지 */
+  edited: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+/** 진행 중인 자동 측정 세션 (항상 한 개만, id 'live') */
+export interface LiveSession {
+  id: 'live'
+  sessionId: ID
+  counterId: ID
+  counterName: string
+  startedAt: number
+  /** 앱이 화면에 보이는 동안 주기적으로 갱신. 강제 종료 후 복구할 때 이 시각까지만 기록한다. */
+  lastSeenAt: number
 }
 
 export interface ActiveTimer {
@@ -152,6 +187,7 @@ export interface Photo {
 }
 
 export type Theme = 'light' | 'dark'
+export type CounterSort = 'recent' | 'manual'
 
 export interface Settings {
   id: 'app'
@@ -159,6 +195,7 @@ export interface Settings {
   soundEnabled: boolean
   keepScreenOn: boolean
   lastBackupAt: number | null
+  counterSort: CounterSort
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -167,4 +204,5 @@ export const DEFAULT_SETTINGS: Settings = {
   soundEnabled: true,
   keepScreenOn: true,
   lastBackupAt: null,
+  counterSort: 'recent',
 }

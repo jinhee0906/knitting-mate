@@ -10,6 +10,37 @@ import { formatDateTime } from '../lib/format'
 import { playSound } from '../lib/sound'
 import { useBackup } from '../lib/useBackup'
 import { wakeLockSupported } from '../lib/useWakeLock'
+import { listUpgradeSnapshots } from '../db/migration'
+import { saveFile } from '../lib/saveFile'
+import { KnitIcon } from '../icons/knit'
+
+/** DB 업데이트 직전 자동 보관본 (있을 때만 보인다) */
+function UpgradeSnapshotSection() {
+  const snaps = useLiveQuery(() => listUpgradeSnapshots(), [])
+  const [msg, setMsg] = useState('')
+  if (!snaps || snaps.length === 0) return null
+  const s = snaps[0]
+  return (
+    <section className="rounded-3xl border border-line bg-card p-5" data-testid="upgrade-snapshot">
+      <h2 className="font-bold">업데이트 전 자동 보관본</h2>
+      <p className="mt-2 text-sm leading-relaxed text-sub">
+        {formatDateTime(s.createdAt).slice(0, 16)}에 앱이 데이터 구조를 바꾸기 직전, 카운터·변경 이력·반복 구간·작업 시간·설정을 보관해 두었어요. 문제가 생겼다면 파일로 저장한 뒤 '복원하기'로 되돌릴 수 있어요.
+      </p>
+      <button
+        type="button"
+        onClick={async () => {
+          const d = new Date(s.createdAt)
+          const r = await saveFile(s.json, `knitting-mate-before-update-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`)
+          setMsg(r === 'cancelled' ? '저장을 취소했어요.' : '보관본 파일을 저장했어요.')
+        }}
+        className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-surface font-semibold"
+      >
+        <Download size={18} /> 보관본 파일로 저장
+      </button>
+      {msg && <p className="mt-2 text-sm text-sub" role="status">{msg}</p>}
+    </section>
+  )
+}
 
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
@@ -147,10 +178,18 @@ export function SettingsPage() {
             </Link>
           </div>
           {backup.message && <p className="mt-3 rounded-2xl bg-surface px-4 py-3 text-sm" role="status">{backup.message}</p>}
-          <p className="mt-3 text-sm text-sub">백업에는 카운터, 변경 이력, 반복 구간, 타이머 기록, 도안, 작업 일지와 사진, 실, 바늘, 설정이 모두 들어가요.</p>
+          <p className="mt-3 text-sm text-sub">백업에는 카운터(폴더, 완료 작품, 정렬 순서 포함), 변경 이력, 반복 구간, 작업 시간 기록, 도안, 작업 일지와 사진, 실, 바늘, 설정이 모두 들어가요.</p>
         </section>
 
         <StorageSection />
+
+        <UpgradeSnapshotSection />
+
+        <Link to="/settings/icons" className="flex items-center gap-3 rounded-3xl border border-line bg-card p-5 active:bg-surface">
+          <span className="text-primary-strong"><KnitIcon name="stitch" size={24} /></span>
+          <span className="flex-1 font-semibold">뜨개질 아이콘 시안</span>
+          <ChevronRight size={18} className="text-sub" />
+        </Link>
 
         <section className="rounded-3xl border border-line bg-card p-5">
           <h2 className="font-bold">앱 정보</h2>

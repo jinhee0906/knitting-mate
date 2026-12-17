@@ -10,7 +10,7 @@ export function IconPreviewPage() {
       <div className="mx-auto max-w-xl space-y-4 px-4">
         <section className="rounded-3xl border border-line bg-card p-5">
           <h2 className="font-bold">전체 세트</h2>
-          <p className="mt-1 text-sm text-sub">24px · 선 1.75 · 둥근 끝 · 면 하나만 옅게 채움</p>
+          <p className="mt-1 text-sm text-sub">24px · 선 1.6 · 둥근 끝 · 면 하나만 옅게 채움</p>
           <ul className="mt-4 grid grid-cols-4 gap-3">
             {ICON_NAMES.map((n) => (
               <li key={n} className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface py-3 text-primary-strong">

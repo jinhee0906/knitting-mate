@@ -2,7 +2,7 @@
  * Knitting Mate 뜨개질 아이콘 세트
  *
  * 그리기 규칙 (모든 아이콘 공통)
- * - 24×24 격자, 바깥 여백 약 2px, 선 굵기 1.75 (기존 Lucide 아이콘과 같은 무게)
+ * - 24×24 격자, 바깥 여백 약 2px, 선 굵기 1.6 (기존 Lucide 아이콘보다 살짝 가볍게)
  * - 선 끝과 꺾임은 모두 둥글게 (round cap, round join), 모서리 반지름 1.5~2
  * - 기본 색: 선은 currentColor (주변 글자 색을 따른다)
  * - 강조 색: 면 하나만 accent 색을 옅게(불투명도 0.28) 채운다. 기본값은 currentColor.
@@ -23,6 +23,7 @@ export type KnitIconName =
   | 'hat'
   | 'mitten'
   | 'sock'
+  | 'doll'
   | 'bag'
   | 'stitch'
   | 'finished'
@@ -96,15 +97,17 @@ const ICONS: Record<KnitIconName, IconDef> = {
       </>
     ),
   },
+  // 코바늘: 둥근 손잡이 + 가는 대 + 끝이 안쪽으로 굽은 갈고리. 세로로 그리고 45도 기울인다
   hook: {
     label: '코바늘',
-    fill: <path d="M8.3 13.9l2.8-2.8 1.8 1.8-2.8 2.8z" />,
+    fill: <rect x="10.1" y="12.8" width="3.8" height="9" rx="1.9" transform="rotate(45 12 12)" />,
     line: (
-      <>
-        <path d="M4.5 19.5l11.6-11.6" />
-        <path d="M16.1 7.9l1.2-1.6a1.7 1.7 0 1 1 2.4 2.4l-1.3.7" />
-        <path d="M8.3 13.9l2.8-2.8 1.8 1.8-2.8 2.8z" />
-      </>
+      <g transform="rotate(45 12 12)">
+        <rect x="10.1" y="12.8" width="3.8" height="9" rx="1.9" />
+        <path d="M12 12.8V4.2" />
+        <path d="M12 4.2a1.7 1.7 0 0 1 3.4 0c0 .7-.4 1.2-1 1.4" />
+        <path d="M10.1 15.6h3.8" />
+      </g>
     ),
   },
   scarf: {
@@ -159,14 +162,32 @@ const ICONS: Record<KnitIconName, IconDef> = {
       </>
     ),
   },
+  // 양말: 발목 시보리 + 뒤꿈치 + 둥근 발끝
   sock: {
     label: '양말',
-    fill: <path d="M8 3h7v3.6H8z" />,
+    fill: <path d="M7 3h7v3.6H7z" />,
     line: (
       <>
-        <path d="M8 3h7v8.6l4.1 4.1a2.7 2.7 0 0 1-3.8 3.8l-6.6-6.6A2.4 2.4 0 0 1 8 11.2z" />
-        <path d="M8 6.6h7" />
-        <path d="M14.2 17.3l2.4-2.4" />
+        <path d="M7 3h7v8.2l3.9 2.1a3.2 3.2 0 0 1-1.5 6.2H10.5A3.5 3.5 0 0 1 7 16z" />
+        <path d="M7 6.6h7" />
+        <path d="M7 13.2a3.4 3.4 0 0 1 3.4 3.4v2.9" />
+        <path d="M15.6 14.2c-.7 1.7-.7 3.6.1 5.3" />
+      </>
+    ),
+  },
+  // 뜨개 인형: 곰 인형 얼굴
+  doll: {
+    label: '뜨개 인형',
+    fill: <circle cx="12" cy="13.6" r="6.6" />,
+    line: (
+      <>
+        <circle cx="6.3" cy="7.1" r="2.3" />
+        <circle cx="17.7" cy="7.1" r="2.3" />
+        <circle cx="12" cy="13.6" r="6.6" />
+        <ellipse cx="12" cy="16.2" rx="2.4" ry="1.8" />
+        <circle cx="9.4" cy="12.4" r=".55" fill="currentColor" />
+        <circle cx="14.6" cy="12.4" r=".55" fill="currentColor" />
+        <path d="M11.4 15.6h1.2" />
       </>
     ),
   },
@@ -239,7 +260,7 @@ const ICONS: Record<KnitIconName, IconDef> = {
 export const ICON_NAMES = Object.keys(ICONS) as KnitIconName[]
 
 /** 폴더에 고를 수 있는 아이콘 (기능 아이콘과 겹치지 않는 소재만) */
-export const FOLDER_ICONS: KnitIconName[] = ['basket', 'yarn', 'skein', 'needles', 'hook', 'stitch', 'scarf', 'sweater', 'hat', 'mitten', 'sock', 'bag']
+export const FOLDER_ICONS: KnitIconName[] = ['basket', 'yarn', 'skein', 'needles', 'hook', 'stitch', 'scarf', 'sweater', 'hat', 'mitten', 'sock', 'doll', 'bag']
 
 export const iconLabel = (name: string) => ICONS[name as KnitIconName]?.label ?? '실타래 바구니'
 
@@ -253,7 +274,7 @@ export interface KnitIconProps {
   title?: string
 }
 
-export function KnitIcon({ name, size = 24, accent = 'currentColor', strokeWidth = 1.75, className, title }: KnitIconProps) {
+export function KnitIcon({ name, size = 24, accent = 'currentColor', strokeWidth = 1.6, className, title }: KnitIconProps) {
   const def = ICONS[name as KnitIconName] ?? ICONS.basket
   return (
     <svg

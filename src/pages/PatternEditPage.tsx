@@ -11,8 +11,19 @@ import type { Pattern, PatternSection, PatternStep } from '../db/types'
 import { safe } from '../lib/errors'
 import { formatDateTime } from '../lib/format'
 import { useAutoSave } from '../lib/useAutoSave'
+import { isPdf } from '../db/pdfPatterns'
+import { PdfPatternPage } from './PdfPatternPage'
 
 type Draft = Pick<Pattern, 'title' | 'content' | 'counterId' | 'steps' | 'sections'>
+
+/** /pattern/:id — PDF 도안이면 PDF 도안 화면, 아니면 기존 텍스트 도안 편집 */
+export function PatternRoute() {
+  const params = useParams()
+  const stored = useLiveQuery(async () => (params.id ? ((await db.patterns.get(params.id)) ?? null) : null), [params.id])
+  if (params.id && stored === undefined) return <div className="min-h-dvh" />
+  if (stored && isPdf(stored)) return <PdfPatternPage pattern={stored} />
+  return <PatternEditPage />
+}
 
 export function PatternEditPage() {
   const params = useParams()

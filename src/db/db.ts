@@ -4,12 +4,16 @@ import type {
   Counter,
   CounterHistory,
   CounterNeedle,
+  CounterPattern,
   CounterYarn,
   Folder,
   Journal,
   LiveSession,
   Needle,
   Pattern,
+  PdfFile,
+  PdfPosition,
+  PdfThumb,
   Photo,
   RepeatRule,
   Settings,
@@ -33,6 +37,10 @@ export class KnittingDB extends Dexie {
   settings!: EntityTable<Settings, 'id'>
   folders!: EntityTable<Folder, 'id'>
   liveSession!: EntityTable<LiveSession, 'id'>
+  pdfFiles!: EntityTable<PdfFile, 'id'>
+  pdfThumbs!: EntityTable<PdfThumb, 'id'>
+  counterPatterns!: EntityTable<CounterPattern, 'id'>
+  pdfPositions!: EntityTable<PdfPosition, 'id'>
 
   constructor(name = 'knitting-mate') {
     super(name)
@@ -53,7 +61,7 @@ export class KnittingDB extends Dexie {
       photos: 'id, journalId',
       settings: 'id',
     })
-    // 스키마 버전 2: 폴더, 완료 작품, 직접 정렬, 자동 작업 시간 측정.
+    // 스키마 버전 2: 폴더, 완료 작품, 직접 정렬, 자동 작업 시간 측정, PDF 도안.
     // 기존 데이터는 지우지 않고 새 필드만 채운다. 기존 카운터는 모두 폴더 미지정, 진행 중 상태로 둔다.
     // upgrade()는 한 트랜잭션으로 실행되므로 중간에 실패하면 버전 1 데이터가 그대로 남는다.
     this.version(2)
@@ -61,6 +69,11 @@ export class KnittingDB extends Dexie {
         counters: 'id, lastUsedAt, createdAt, folderId, completedAt',
         folders: 'id, order',
         liveSession: 'id',
+        // PDF 도안
+        pdfFiles: 'id',
+        pdfThumbs: 'id',
+        counterPatterns: 'id, counterId, patternId, &[counterId+patternId]',
+        pdfPositions: 'id, counterId, patternId',
       })
       .upgrade(async (tx) => {
         const names = new Map<string, string>()

@@ -8,6 +8,9 @@ import { safe } from '../lib/errors'
 import { formatRelative } from '../lib/format'
 import { JournalCard } from '../pages/JournalPage'
 import { ConfirmDialog } from './ConfirmDialog'
+import { isPdf, linkPdf, patternsForCounter, unlinkPdf } from '../db/pdfPatterns'
+import { NewPatternSheet } from './PdfUpload'
+import { PdfThumb } from './PdfThumb'
 import { PickerSheet } from './ui'
 
 function Fold({ icon, title, count, children, testId }: { icon: React.ReactNode; title: string; count: number; children: React.ReactNode; testId: string }) {
@@ -29,7 +32,10 @@ const smallBtn = 'flex h-11 flex-1 items-center justify-center gap-1 rounded-xl 
 
 /** 카운터 상세: 연결된 도안, 사용 실, 사용 바늘, 작업 일지 */
 export function CounterRecords({ counterId }: { counterId: string }) {
-  const patterns = useLiveQuery(() => db.patterns.where('counterId').equals(counterId).toArray(), [counterId])
+  const patterns = useLiveQuery(() => patternsForCounter(counterId), [counterId])
+  const linkedPdfIds = useLiveQuery(async () => new Set((await db.counterPatterns.where('counterId').equals(counterId).toArray()).map((l) => l.patternId)), [counterId])
+  const positions = useLiveQuery(async () => new Map((await db.pdfPositions.where('counterId').equals(counterId).toArray()).map((p) => [p.patternId, p.page])), [counterId])
+  const [newPattern, setNewPattern] = useState(false)
   const allPatterns = useLiveQuery(() => db.patterns.toArray(), [])
   const yarnLinks = useLiveQuery(() => db.counterYarns.where('counterId').equals(counterId).sortBy('createdAt'), [counterId])
   const needleLinks = useLiveQuery(() => db.counterNeedles.where('counterId').equals(counterId).sortBy('createdAt'), [counterId])
@@ -37,7 +43,7 @@ export function CounterRecords({ counterId }: { counterId: string }) {
   const needles = useLiveQuery(() => db.needles.toArray(), [])
   const journals = useLiveQuery(() => db.journals.where('counterId').equals(counterId).toArray(), [counterId])
   const [picker, setPicker] = useState<'pattern' | 'yarn' | 'needle' | null>(null)
-  const [unlink, setUnlink] = useState<{ kind: 'pattern' | 'yarn' | 'needle'; id: string; name: string } | null>(null)
+  const [unlink, setUnlink] = useState<{ kind: 'pattern' | 'pdf' | 'yarn' | 'needle'; id: string; name: string } | null>(null)
 
   if (!patterns || !yarnLinks || !needleLinks || !journals) return null
   const yarnOf = (id: string) => yarns?.find((y) => y.id === id)
@@ -50,6 +56,22 @@ export function CounterRecords({ counterId }: { counterId: string }) {
         <ul className="space-y-2">
           {patterns.map((p0) => {
             const p = normalizePattern(p0)
+            if (isPdf(p))
+              return (
+                <li key={p.id} className="flex items-center gap-2 rounded-2xl bg-surface py-2 pr-2 pl-2" data-testid="counter-pdf">
+                  <Link to={`/pdf/${p.id}?counter=${counterId}`} className="flex min-w-0 flex-1 items-center gap-3">
+                    <PdfThumb patternId={p.id} className="h-14 w-11" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{p.title || '제목 없음'}</span>
+                      <span className="block text-sm text-sub">
+                        PDF {p.pdf?.pageCount}쪽{positions?.get(p.id) ? ` · ${positions.get(p.id)}쪽부터` : ''}
+                      </span>
+                    </span>
+                  </Link>
+                  <Link to={`/pattern/${p.id}?counter=${counterId}`} className="shrink-0 rounded-xl px-2 py-1.5 text-sm font-semibold text-sub">정보</Link>
+                  <button type="button" aria-label="도안 연결 해제" onClick={() => setUnlink({ kind: 'pdf', id: p.id, name: p.title || '제목 없음' })} className="flex h-9 w-9 shrink-0 items-center justify-center text-sub"><X size={18} /></button>
+                </li>
+              )
             return (
               <li key={p.id} className="flex items-center gap-2 rounded-2xl bg-surface px-3 py-2">
                 <Link to={`/pattern/${p.id}`} className="min-w-0 flex-1 py-1">
@@ -64,7 +86,7 @@ export function CounterRecords({ counterId }: { counterId: string }) {
           })}
         </ul>
         <div className="mt-3 flex gap-2">
-          <Link to={`/pattern/new?counter=${counterId}`} className={smallBtn}><Plus size={16} /> 새 도안</Link>
+          <button type="button" onClick={() => setNewPattern(true)} className={smallBtn}><Plus size={16} /> 새 도안</button>
           <button type="button" onClick={() => setPicker('pattern')} className={smallBtn}><Link2 size={16} /> 기존 도안 연결</button>
         </div>
       </Fold>
@@ -148,15 +170,24 @@ export function CounterRecords({ counterId }: { counterId: string }) {
         </div>
       </Fold>
 
+      <NewPatternSheet open={newPattern} onClose={() => setNewPattern(false)} counterId={counterId} />
       <PickerSheet
         open={picker === 'pattern'}
         title="도안 연결"
         emptyText="연결할 도안이 없어요."
-        items={(allPatterns ?? []).filter((p) => p.counterId !== counterId).map((p) => ({ id: p.id, title: p.title || '제목 없음', subtitle: p.counterId ? '다른 카운터에 연결됨 (옮겨져요)' : undefined }))}
+        items={(allPatterns ?? [])
+          .filter((p) => (isPdf(p) ? !linkedPdfIds?.has(p.id) : p.counterId !== counterId))
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+          .map((p) => ({
+            id: p.id,
+            title: `${isPdf(p) ? '📄 ' : ''}${p.title || '제목 없음'}`,
+            subtitle: isPdf(p) ? `PDF ${p.pdf?.pageCount ?? ''}쪽 · 여러 카운터에서 함께 쓸 수 있어요` : p.counterId ? '텍스트 도안 · 다른 카운터에 연결됨 (옮겨져요)' : '텍스트 도안',
+          }))}
         onClose={() => setPicker(null)}
         onPick={async (pid) => {
           setPicker(null)
-          await safe(() => linkPattern(pid, counterId))
+          const p = allPatterns?.find((x) => x.id === pid)
+          await safe(() => (isPdf(p) ? linkPdf(counterId, pid) : linkPattern(pid, counterId)))
         }}
       />
       <PickerSheet
@@ -187,13 +218,13 @@ export function CounterRecords({ counterId }: { counterId: string }) {
       <ConfirmDialog
         open={unlink !== null}
         title="연결을 해제할까요?"
-        message={`'${unlink?.name}'과(와) 이 카운터의 연결만 해제돼요. ${unlink?.kind === 'pattern' ? '도안' : unlink?.kind === 'yarn' ? '실' : '바늘'} 정보는 그대로 남아요.`}
+        message={`'${unlink?.name}'과(와) 이 카운터의 연결만 해제돼요. ${unlink?.kind === 'pdf' ? 'PDF 원본은 도안 보관함에 남고, 다시 연결하면 마지막으로 본 페이지부터 열려요.' : `${unlink?.kind === 'pattern' ? '도안' : unlink?.kind === 'yarn' ? '실' : '바늘'} 정보는 그대로 남아요.`}`}
         confirmLabel="해제"
         onCancel={() => setUnlink(null)}
         onConfirm={async () => {
           const u = unlink!
           setUnlink(null)
-          await safe(() => (u.kind === 'pattern' ? linkPattern(u.id, null) : u.kind === 'yarn' ? unlinkYarn(u.id) : unlinkNeedle(u.id)))
+          await safe(() => (u.kind === 'pdf' ? unlinkPdf(counterId, u.id) : u.kind === 'pattern' ? linkPattern(u.id, null) : u.kind === 'yarn' ? unlinkYarn(u.id) : unlinkNeedle(u.id)))
         }}
       />
     </>

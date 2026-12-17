@@ -153,8 +153,11 @@ export async function deleteCounter(id: string): Promise<void> {
   await endLiveFor(id)
   await db.transaction(
     'rw',
-    [db.counters, db.counterHistory, db.repeatRules, db.counterYarns, db.counterNeedles, db.patterns, db.journals, db.workSessions, db.activeTimer],
+    [db.counters, db.counterHistory, db.repeatRules, db.counterYarns, db.counterNeedles, db.patterns, db.journals, db.workSessions, db.activeTimer, db.counterPatterns, db.pdfPositions],
     async () => {
+      // PDF 도안은 연결만 지우고 보관함의 원본은 남긴다
+      await db.counterPatterns.where('counterId').equals(id).delete()
+      await db.pdfPositions.where('counterId').equals(id).delete()
       await db.counterHistory.where('counterId').equals(id).delete()
       await db.repeatRules.where('counterId').equals(id).delete()
       await db.counterYarns.where('counterId').equals(id).delete()

@@ -13,7 +13,8 @@ import { JournalEditPage } from './pages/JournalEditPage'
 import { JournalPage } from './pages/JournalPage'
 import { NeedleEditPage, YarnEditPage } from './pages/MaterialEditPages'
 import { MaterialsPage } from './pages/MaterialsPage'
-import { PatternEditPage } from './pages/PatternEditPage'
+import { PatternEditPage, PatternRoute } from './pages/PatternEditPage'
+import { PdfViewerPage } from './pages/PdfViewerPage'
 import { StitchPage } from './pages/StitchPage'
 import { TimerPage } from './pages/TimerPage'
 import { ToolsPage } from './pages/ToolsPage'
@@ -78,7 +79,8 @@ export default function App() {
         <Route path="/journal/new" element={<Fresh><JournalEditPage /></Fresh>} />
         <Route path="/journal/:id" element={<Fresh><JournalEditPage /></Fresh>} />
         <Route path="/pattern/new" element={<Fresh><PatternEditPage /></Fresh>} />
-        <Route path="/pattern/:id" element={<Fresh><PatternEditPage /></Fresh>} />
+        <Route path="/pattern/:id" element={<Fresh><PatternRoute /></Fresh>} />
+        <Route path="/pdf/:id" element={<Fresh><PdfViewerPage /></Fresh>} />
         <Route path="/yarn/new" element={<Fresh><YarnEditPage /></Fresh>} />
         <Route path="/yarn/:id" element={<Fresh><YarnEditPage /></Fresh>} />
         <Route path="/needle/new" element={<Fresh><NeedleEditPage /></Fresh>} />

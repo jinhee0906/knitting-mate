@@ -42,7 +42,7 @@ export function searchPatterns(list: Pattern[], query: string): Pattern[] {
   if (!q) return sorted
   return sorted.filter((p) => {
     const n = normalizePattern(p)
-    return [n.title, n.content, ...n.steps.map((s) => s.text), ...n.sections.flatMap((s) => [s.title, s.content])].some((t) => t.toLowerCase().includes(q))
+    return [n.title, n.content, n.description ?? '', n.pdf?.fileName ?? '', ...n.steps.map((s) => s.text), ...n.sections.flatMap((s) => [s.title, s.content])].some((t) => t.toLowerCase().includes(q))
   })
 }
 

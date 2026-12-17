@@ -23,7 +23,12 @@ export function useAutoSave<T>(value: T, save: (v: T) => Promise<void>, opts: { 
 
   const flush = useCallback(async () => {
     if (!dirty.current || cancelled.current) return
-    if (!shouldRef.current(latest.current)) return
+    if (!shouldRef.current(latest.current)) {
+      // 저장할 변경이 없으면(처음 값 그대로) '저장 중'으로 남지 않게 되돌린다
+      dirty.current = false
+      setState((s) => (s === 'pending' ? 'idle' : s))
+      return
+    }
     dirty.current = false
     setState('saving')
     try {

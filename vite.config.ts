@@ -38,7 +38,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,mp3}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,mp3}'],
         globIgnores: ['splash/**'],
         clientsClaim: true,
         cleanupOutdatedCaches: true,

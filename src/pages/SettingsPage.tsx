@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Download, HardDrive, Upload } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { formatBytes, getStorageInfo, type StorageInfo } from '../db/backup'
@@ -11,8 +11,94 @@ import { playSound } from '../lib/sound'
 import { useBackup } from '../lib/useBackup'
 import { wakeLockSupported } from '../lib/useWakeLock'
 import { listUpgradeSnapshots } from '../db/migration'
-import { saveFile } from '../lib/saveFile'
+import { saveFile, saveFiles } from '../lib/saveFile'
+import { attachPdfFile, getPdfData, matchFiles, MAX_PDF_BYTES, missingPdfPatterns } from '../db/pdfPatterns'
+import { inspectPdfFile } from '../lib/pdf'
+import { describeError } from '../lib/errors'
 import { KnitIcon } from '../icons/knit'
+
+/** PDF 도안 원본: JSON 백업과 따로 파일로 내보내고 가져온다 */
+function PdfFilesSection() {
+  const pdfs = useLiveQuery(() => db.patterns.filter((p) => p.kind === 'pdf').toArray(), [])
+  const missing = useLiveQuery(() => missingPdfPatterns(), [])
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  if (!pdfs || pdfs.length === 0) return null
+  const stored = pdfs.length - (missing?.length ?? 0)
+  const bytes = pdfs.filter((p) => !missing?.some((m) => m.id === p.id)).reduce((a, p) => a + (p.pdf?.fileSize ?? 0), 0)
+  return (
+    <section className="rounded-3xl border border-line bg-card p-5" data-testid="pdf-files">
+      <h2 className="font-bold">PDF 도안 원본</h2>
+      <p className="mt-2 text-sm leading-relaxed text-sub">
+        백업 파일(JSON)에는 PDF 도안 정보, 카운터 연결, 마지막 페이지만 들어가요. 용량이 큰 PDF 원본은 따로 내보내 두세요. 복원한 뒤 같은 PDF를 가져오면 파일명과 크기로 찾아서 다시 이어 붙여요.
+      </p>
+      <p className="mt-2 text-sm font-semibold">
+        이 기기에 {stored}개 저장 · {formatBytes(bytes)}
+        {missing && missing.length > 0 && <span className="text-danger"> · 원본 없음 {missing.length}개</span>}
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          disabled={busy || stored === 0}
+          onClick={async () => {
+            setBusy(true)
+            setMsg('')
+            try {
+              const items = []
+              for (const p of pdfs) {
+                const data = await getPdfData(p.id)
+                if (data) items.push({ content: data, fileName: p.pdf?.fileName || `${p.title}.pdf`, type: 'application/pdf' })
+              }
+              const r = await saveFiles(items)
+              setMsg(r === 'cancelled' ? '내보내기를 취소했어요.' : `PDF ${items.length}개를 내보냈어요.`)
+            } finally {
+              setBusy(false)
+            }
+          }}
+          className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-surface font-semibold disabled:opacity-50"
+        >
+          <Download size={18} /> 모두 내보내기
+        </button>
+        <button type="button" disabled={busy || !missing?.length} onClick={() => inputRef.current?.click()} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-surface font-semibold disabled:opacity-50">
+          <Upload size={18} /> 원본 가져오기
+        </button>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        multiple
+        className="hidden"
+        onChange={async (e) => {
+          const files = [...(e.target.files ?? [])]
+          e.target.value = ''
+          if (!files.length || !missing) return
+          setBusy(true)
+          setMsg('')
+          const matches = matchFiles(files, missing)
+          let ok = 0
+          const failed: string[] = []
+          for (const m of matches) {
+            try {
+              const info = await inspectPdfFile(m.file, MAX_PDF_BYTES)
+              await attachPdfFile(m.patternId, { fileName: m.file.name, data: info.data, pageCount: info.pageCount, thumb: info.thumb })
+              ok++
+            } catch (err) {
+              failed.push(`${m.file.name} (${describeError(err)})`)
+            }
+          }
+          const unmatched = files.filter((f) => !matches.some((m) => m.file === f)).map((f) => f.name)
+          setMsg(
+            [`${ok}개를 다시 연결했어요.`, unmatched.length ? `맞는 도안이 없는 파일: ${unmatched.join(', ')}` : '', failed.length ? `실패: ${failed.join(', ')}` : ''].filter(Boolean).join(' '),
+          )
+          setBusy(false)
+        }}
+      />
+      {msg && <p className="mt-3 rounded-2xl bg-surface px-4 py-3 text-sm" role="status">{msg}</p>}
+    </section>
+  )
+}
 
 /** DB 업데이트 직전 자동 보관본 (있을 때만 보인다) */
 function UpgradeSnapshotSection() {
@@ -178,8 +264,10 @@ export function SettingsPage() {
             </Link>
           </div>
           {backup.message && <p className="mt-3 rounded-2xl bg-surface px-4 py-3 text-sm" role="status">{backup.message}</p>}
-          <p className="mt-3 text-sm text-sub">백업에는 카운터(폴더, 완료 작품, 정렬 순서 포함), 변경 이력, 반복 구간, 작업 시간 기록, 도안, 작업 일지와 사진, 실, 바늘, 설정이 모두 들어가요.</p>
+          <p className="mt-3 text-sm text-sub">백업에는 카운터(폴더, 완료 작품, 정렬 순서 포함), 변경 이력, 반복 구간, 작업 시간 기록, 도안(PDF 도안 정보·연결·마지막 페이지), 작업 일지와 사진, 실, 바늘, 설정이 들어가요. PDF 원본 파일은 아래 'PDF 도안 원본'에서 따로 내보내요.</p>
         </section>
+
+        <PdfFilesSection />
 
         <StorageSection />
 

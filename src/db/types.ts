@@ -66,14 +66,57 @@ export interface PatternStep {
   done: boolean
 }
 
+export interface PdfInfo {
+  fileName: string // 원본 파일명
+  fileSize: number // bytes
+  pageCount: number
+}
+
 export interface Pattern {
   id: ID
+  /** 'pdf'면 PDF 원본 도안 (v2에서 추가, 없으면 텍스트 도안) */
+  kind?: 'text' | 'pdf'
+  /** 텍스트 도안이 연결된 카운터 하나. PDF 도안은 counterPatterns로 여러 카운터에 연결한다. */
   counterId: ID | null
   title: string
   content: string
   steps: PatternStep[] // 뜨개 순서 (3단계에서 추가, 없으면 [])
   sections: PatternSection[] // 구간별 메모
+  /** PDF 도안 설명 */
+  description?: string
+  pdf?: PdfInfo | null
   createdAt: number
+  updatedAt: number
+}
+
+/** PDF 원본 바이너리. 도안 id와 같은 id. 백업 JSON에는 넣지 않는다. iOS 호환을 위해 ArrayBuffer로 저장 */
+export interface PdfFile {
+  id: ID
+  data: ArrayBuffer
+  createdAt: number
+}
+
+/** PDF 첫 페이지 미리보기 이미지 (목록용, 작은 JPEG) */
+export interface PdfThumb {
+  id: ID
+  data: ArrayBuffer
+  mimeType: string
+}
+
+/** PDF 도안 ↔ 카운터 연결 (하나의 PDF를 여러 카운터에서 쓴다) */
+export interface CounterPattern {
+  id: ID
+  counterId: ID
+  patternId: ID
+  createdAt: number
+}
+
+/** 카운터별 PDF 마지막 열람 페이지. 연결과 따로 저장해서 연결을 끊었다 다시 이어도 남는다. */
+export interface PdfPosition {
+  id: string // `${counterId}|${patternId}` (보관함에서 볼 때는 counterId = 'library')
+  counterId: string
+  patternId: ID
+  page: number
   updatedAt: number
 }
 

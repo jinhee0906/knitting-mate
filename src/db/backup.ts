@@ -21,13 +21,15 @@ export const TABLES = [
   'counterNeedles',
   'settings',
   'folders',
+  'counterPatterns',
+  'pdfPositions',
 ] as const
 export type TableName = (typeof TABLES)[number]
 
 export const CATEGORIES = [
   { key: 'counters', label: '카운터', detail: '변경 이력, 반복 구간, 폴더, 완료 작품 포함', tables: ['counters', 'counterHistory', 'repeatRules', 'folders'] },
   { key: 'timer', label: '작업 시간 기록', detail: '자동 측정 기록, 이전 타이머 기록', tables: ['workSessions', 'activeTimer'] },
-  { key: 'patterns', label: '도안', detail: '', tables: ['patterns'] },
+  { key: 'patterns', label: '도안', detail: 'PDF 도안 정보, 카운터 연결, 마지막 열람 페이지 포함 (PDF 원본 파일은 따로 내보내요)', tables: ['patterns', 'counterPatterns', 'pdfPositions'] },
   { key: 'journals', label: '작업 일지', detail: '첨부 사진 포함', tables: ['journals', 'photos'] },
   { key: 'yarns', label: '실', detail: '작품별 사용 실 연결 포함', tables: ['yarns', 'counterYarns'] },
   { key: 'needles', label: '바늘', detail: '작품별 사용 바늘 연결 포함', tables: ['needles', 'counterNeedles'] },
@@ -36,7 +38,7 @@ export const CATEGORIES = [
 export type CategoryKey = (typeof CATEGORIES)[number]['key']
 
 /** 새 버전에서 추가된 테이블. 이전 버전 백업에 없으면 빈 목록으로 본다. */
-const OPTIONAL_TABLES: readonly TableName[] = ['folders']
+const OPTIONAL_TABLES: readonly TableName[] = ['folders', 'counterPatterns', 'pdfPositions']
 
 type Rows = Record<TableName, Record<string, unknown>[]>
 
@@ -115,6 +117,8 @@ const REQUIRED: Record<TableName, [string, T][]> = {
   counterNeedles: [['id', 'string'], ['counterId', 'string'], ['needleId', 'string']],
   settings: [['id', 'string']],
   folders: [['id', 'string'], ['name', 'string'], ['color', 'string'], ['icon', 'string'], ['order', 'number']],
+  counterPatterns: [['id', 'string'], ['counterId', 'string'], ['patternId', 'string']],
+  pdfPositions: [['id', 'string'], ['counterId', 'string'], ['patternId', 'string'], ['page', 'number']],
 }
 const LABEL: Record<TableName, string> = {
   counters: '카운터',
@@ -131,6 +135,8 @@ const LABEL: Record<TableName, string> = {
   counterNeedles: '바늘 연결',
   settings: '설정',
   folders: '폴더',
+  counterPatterns: 'PDF 도안 연결',
+  pdfPositions: 'PDF 열람 위치',
 }
 
 const B64 = /^[A-Za-z0-9+/]*={0,2}$/
